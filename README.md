@@ -46,7 +46,7 @@ node --test tests/logic.test.js
 ```
 
 ## Files
-`index.html` · `style.css` · `game.js` · `tests/logic.test.js` · `manifest.webmanifest` · `sw.js` (offline) · `icons/`
+`index.html` · `style.css` · `game.js` · `tests/logic.test.js` · `manifest.webmanifest` · `sw.js` (offline) · `neonsnake-icons/icons/`
 
 ## Play Store roadmap (next steps)
 1. **Wrap as Android app with Capacitor** (keeps this exact web code):
