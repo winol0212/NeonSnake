@@ -3,7 +3,9 @@
 An original neon snake arcade game by **Winol Fernandes**. HTML5 Canvas + vanilla JavaScript — no libraries, no copyrighted assets, no external files, works offline as a PWA. **No data is collected**: all progress (levels, coins, scores, settings) is stored only in your browser's local storage on your own device.
 
 ## Play
-Open `index.html` in a browser, or serve the folder:
+**Play live: https://winol0212.github.io/NeonSnake/**
+
+Or open `index.html` in a browser, or serve the folder:
 ```bash
 python3 -m http.server 8000
 # http://localhost:8000
@@ -25,10 +27,11 @@ python3 -m http.server 8000
 - **Coins & shop** (🛒) — earn 🪙 from food (+1), golden bonuses (+5), level missions and the daily challenge (+50). Spend coins on extra snake skins (the original Cyan/Lime/Pink/Gold/Rainbow stay free), glow trails (Spark/Comet/Bubbles/Stars) and board themes (Ocean/Forest/Sunset/Void). Purchases and equipped items are saved.
 - **Daily challenge** (📅) — a mission seeded deterministically from the calendar date (`YYYY-MM-DD`), so everyone gets the same map, target, speed and walls setting that day. Completing it builds your 🔥 play streak.
 - **Achievements / badges** (🏅) — 16 badges for scores, levels, coins, power-ups, streaks and more, with unlock dates.
-- **Local leaderboard** (🏆) — top 10 scores on this device; enter your name when a run qualifies. Stats include best score/level/length, games played, longest game and total play time.
+- **Local leaderboard** (🏆) — your top 10 scores on this device; enter your name when a run qualifies. Stats include best score/level/length, games played, longest game and total play time.
+- **Demo rivals & sample data** (🤖) — so the game never opens empty, Scores/Levels/Daily/Badges include clearly labelled **demo/sample players** (e.g. "Nova (Demo)"): 12 demo leaderboard rivals across Classic/Maze/Arena/Daily and levels 2–18, demo rival targets for every map (3 each) and every level 1–20, the past 7 days' daily missions as examples, 5 sample daily results, 4 sample badge collections, an 8-item sample activity feed and labelled example stats. They are **not real people and never count as your progress** — they don't unlock levels, coins or badges for you. Your own saved scores merge into the leaderboard (marked YOU) and can overtake the demo rivals (marked DEMO); existing saves are migrated in place without wiping coins, unlocks or scores. Hide all demo/sample data any time in ⚙️ Settings. Everything still works offline and no data is collected.
 - **Graphics** — animated glowing background, glow-trail snake, pulsing food, screen shake on death/bonus/shield-save, and confetti celebrations on level-up. Respects `prefers-reduced-motion`.
 - **Sound & music** — richer generated sound effects plus a WebAudio music loop (no audio files). Music only starts after you interact with the game; sound and music have separate toggles in Settings, plus the 🔊 header button.
-- **Settings** (⚙️) — sound effects, music, vibration (`navigator.vibrate` on supported phones) and D-pad side, all saved. Fully responsive with no horizontal scrolling on mobile; installable/offline PWA via `manifest.webmanifest` + `sw.js`.
+- **Settings** (⚙️) — sound effects, music, vibration (`navigator.vibrate` on supported phones), D-pad side and the demo rivals & sample data toggle, all saved. Fully responsive with no horizontal scrolling on mobile; installable/offline PWA via `manifest.webmanifest` + `sw.js`.
 
 ## How the new modes work
 - **Level mission:** open 🗺️ Levels, tap an unlocked level, then Play. The mission bar above the board tracks food/score progress. Completing it unlocks the next level (and Maze at Level 5 / Arena at Level 10) and offers **Next level** right away. Higher levels suggest faster speeds and harder maps automatically — you can still change speed/map/walls before playing.
@@ -36,7 +39,7 @@ python3 -m http.server 8000
 - **Shop:** coins are shown in the HUD. In 🛒 Shop, tap a price to buy (it equips automatically) or **Equip** on anything you own. Owned skins also appear in the Skin selector on the main screen.
 
 ## Tests
-Pure game logic (levels, unlocks, coins/shop, daily seed, power-ups, leaderboard, achievements) is exported from `game.js` and covered by Node tests:
+Pure game logic (levels, unlocks, coins/shop, daily seed, power-ups, leaderboard, demo/sample data + save migration, achievements) is exported from `game.js` and covered by Node tests:
 ```bash
 node --check game.js
 node --test tests/logic.test.js

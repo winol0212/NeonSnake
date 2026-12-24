@@ -278,3 +278,95 @@ test('classic wrap-around and self-collision still work', () => {
   });
   assert.equal(G.stepState(loop), 'dead');      // into own body
 });
+
+/* ---- Demo / sample data (labelled, never the player's progress) ---- */
+test('demo leaderboard: 12 labelled sample players, varied levels/maps', () => {
+  assert.equal(G.DEMO_LEADERBOARD.length, 12);
+  assert.ok(G.DEMO_LEADERBOARD.every(e => e.demo === true && /\(Demo\)$/.test(e.name)));
+  assert.ok(new Set(G.DEMO_LEADERBOARD.map(e => e.level)).size >= 10);
+  const modes = G.DEMO_LEADERBOARD.map(e => e.mode).join(' ');
+  for (const m of ['Classic', 'Maze', 'Arena', 'Daily', 'Level']) assert.ok(modes.includes(m), m);
+  const scores = G.DEMO_LEADERBOARD.map(e => e.score);
+  assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+  assert.ok(scores[scores.length - 1] <= 100); // lowest rival is beatable early
+});
+
+test('merged leaderboard: player scores merge in and can beat demo rivals', () => {
+  const mine = [{ name: 'Winol', score: 500, level: 8, mode: 'Classic', date: '2026-12-24' }];
+  const board = G.mergedLeaderboard(mine, true, 15);
+  assert.equal(board.length, 13);
+  assert.equal(board.filter(e => e.demo).length, 12);
+  const me = board.find(e => e.name === 'Winol');
+  assert.equal(me.demo, false);
+  assert.ok(board.indexOf(me) < board.findIndex(e => e.score === 430)); // overtakes Luna (Demo)
+  assert.equal(G.mergedLeaderboard(mine, false).length, 1); // demo hidden
+  assert.equal(G.mergedLeaderboard([], true)[0].name, 'Nova (Demo)');
+  // A big player score takes rank 1; saved list is not mutated
+  assert.equal(G.demoRankForScore(2000, mine), 1);
+  assert.equal(G.demoRankForScore(95, []), 12);
+  assert.deepEqual(mine, [{ name: 'Winol', score: 500, level: 8, mode: 'Classic', date: '2026-12-24' }]);
+});
+
+test('migration preserves player progress and is idempotent', () => {
+  const old = freshSave(); // pre-demo save shape
+  old.coins = 321; old.totalCoinsEarned = 900; old.best = 640;
+  old.highestUnlocked = 11; old.completed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  old.owned.push('skin:galaxy'); old.equipped.skin = 'galaxy';
+  old.achievements = { 'first-bite': '2026-12-22' };
+  old.stats.games = 40; old.daily = { lastCompleted: '2026-12-23', streak: 4 };
+  old.leaderboard = [
+    { name: 'Winol', score: 640, level: 10, mode: 'Arena', date: '2026-12-23' },
+    { name: 'Nova (Demo)', score: 1240, level: 18, mode: 'Arena', date: '', demo: true }
+  ];
+  assert.equal(G.migrateSave(old), true);
+  assert.equal(old.demoDataVersion, G.DEMO_DATA_VERSION);
+  assert.equal(old.settings.showDemoData, true);
+  // Nothing of the player's was wiped or faked
+  assert.equal(old.coins, 321); assert.equal(old.best, 640);
+  assert.equal(old.highestUnlocked, 11); assert.equal(old.completed.length, 10);
+  assert.ok(old.owned.includes('skin:galaxy')); assert.equal(old.equipped.skin, 'galaxy');
+  assert.deepEqual(old.achievements, { 'first-bite': '2026-12-22' });
+  assert.equal(old.stats.games, 40); assert.equal(old.daily.streak, 4);
+  assert.deepEqual(old.leaderboard.map(e => e.name), ['Winol']); // demo stripped from own list
+  assert.equal(G.migrateSave(old), false); // idempotent
+  // A player who hid demo data keeps that choice
+  old.settings.showDemoData = false;
+  assert.equal(G.migrateSave(old), false);
+  assert.equal(old.settings.showDemoData, false);
+});
+
+test('demo rivals per map and per level are labelled and beatable', () => {
+  for (const map of ['classic', 'maze', 'arena']) {
+    assert.equal(G.DEMO_RIVALS_BY_MAP[map].length, 3);
+    assert.ok(G.DEMO_RIVALS_BY_MAP[map].every(r => r.demo && /\(Demo\)$/.test(r.name) && r.map === map));
+  }
+  assert.equal(G.DEMO_LEVEL_RIVALS.length, 20);
+  for (let n = 1; n <= 20; n++) {
+    const r = G.rivalForLevel(n);
+    assert.equal(r.level, n); assert.ok(/\(Demo\)$/.test(r.name));
+    assert.ok(Math.abs(r.score - G.levelDef(n).score) <= 20, 'level ' + n);
+  }
+});
+
+test('daily history examples are the real past seeded missions', () => {
+  const hist = G.dailyHistoryExamples('2026-12-24', 7);
+  assert.equal(hist.length, 7);
+  assert.equal(hist[0].date, '2026-12-23');
+  assert.equal(hist[6].date, '2026-12-17');
+  assert.deepEqual(hist[0], G.dailyChallenge('2026-12-23'));
+  assert.equal(G.DEMO_DAILY_EXAMPLES.length, 5);
+  assert.ok(G.DEMO_DAILY_EXAMPLES.every(e => e.demo && /\(Demo\)$/.test(e.name)));
+});
+
+test('sample activity, badge showcase, stats and shop catalogue are labelled/full', () => {
+  assert.equal(G.DEMO_ACTIVITY.length, 8);
+  assert.ok(G.DEMO_ACTIVITY.every(a => /\(Demo\)/.test(a.text) && /sample/.test(a.text)));
+  assert.equal(G.DEMO_BADGE_SHOWCASE.length, 4);
+  assert.ok(G.DEMO_BADGE_SHOWCASE.every(e => e.demo && e.badges <= G.ACHIEVEMENTS.length));
+  assert.equal(G.DEMO_STATS_EXAMPLE.demo, true);
+  assert.match(G.DEMO_STATS_EXAMPLE.label, /not yours/);
+  assert.equal(G.SHOP.length, 19); // full catalogue: 9 skins + 5 trails + 5 themes
+  assert.equal(G.SHOP.filter(i => i.type === 'skin').length, 9);
+  assert.equal(G.SHOP.filter(i => i.type === 'trail').length, 5);
+  assert.equal(G.SHOP.filter(i => i.type === 'theme').length, 5);
+});

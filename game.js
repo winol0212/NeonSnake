@@ -242,6 +242,145 @@ function qualifiesForLeaderboard(list, score) {
     score > (list || [])[(list || []).length - 1].score);
 }
 
+/* ---- Demo / sample data (honest rivals, never the player's progress) ----
+   These built-in sample players exist only so a fresh game does not open
+   empty. Every entry is labelled "(Demo)" / demo:true, they are NOT real
+   people, they never unlock badges/levels/coins for the player, and they
+   are never written into the player's saved leaderboard — they are merged
+   in only for display, so the player's own scores can overtake them. */
+const DEMO_DATA_VERSION = 1;
+const DEMO_LEADERBOARD = [
+  { name:'Nova (Demo)',    score:1240, level:18, mode:'Arena',    date:'', demo:true },
+  { name:'Pixel (Demo)',   score:980,  level:15, mode:'Level 15', date:'', demo:true },
+  { name:'Comet (Demo)',   score:860,  level:13, mode:'Maze',     date:'', demo:true },
+  { name:'Echo (Demo)',    score:720,  level:12, mode:'Daily',    date:'', demo:true },
+  { name:'Vega (Demo)',    score:610,  level:10, mode:'Arena',    date:'', demo:true },
+  { name:'Orbit (Demo)',   score:520,  level:9,  mode:'Classic',  date:'', demo:true },
+  { name:'Luna (Demo)',    score:430,  level:8,  mode:'Maze',     date:'', demo:true },
+  { name:'Blaze (Demo)',   score:350,  level:7,  mode:'Level 7',  date:'', demo:true },
+  { name:'Drift (Demo)',   score:270,  level:5,  mode:'Classic',  date:'', demo:true },
+  { name:'Milo (Demo)',    score:200,  level:4,  mode:'Daily',    date:'', demo:true },
+  { name:'Ivy (Demo)',     score:140,  level:3,  mode:'Classic',  date:'', demo:true },
+  { name:'Pip (Demo)',     score:90,   level:2,  mode:'Level 2',  date:'', demo:true }
+];
+/* Demo rival targets for each map (sample scores to beat, by map). */
+const DEMO_RIVALS_BY_MAP = {
+  classic: [
+    { name:'Orbit (Demo)', score:520, level:9,  map:'classic', demo:true },
+    { name:'Drift (Demo)', score:270, level:5,  map:'classic', demo:true },
+    { name:'Ivy (Demo)',   score:140, level:3,  map:'classic', demo:true }
+  ],
+  maze: [
+    { name:'Comet (Demo)', score:860, level:13, map:'maze', demo:true },
+    { name:'Luna (Demo)',  score:430, level:8,  map:'maze', demo:true },
+    { name:'Echo (Demo)',  score:310, level:6,  map:'maze', demo:true }
+  ],
+  arena: [
+    { name:'Nova (Demo)',  score:1240, level:18, map:'arena', demo:true },
+    { name:'Vega (Demo)',  score:610,  level:10, map:'arena', demo:true },
+    { name:'Blaze (Demo)', score:390,  level:11, map:'arena', demo:true }
+  ]
+};
+/* One demo rival target per level 1-20. Targets sit within +/-20 of the
+   level's own score target, so they stay beatable inside the mission
+   (a golden bonus or double-points overshoot can pass them). */
+const DEMO_RIVAL_NAMES = ['Nova','Pixel','Comet','Echo','Vega','Orbit',
+  'Luna','Blaze','Drift','Milo','Ivy','Pip'];
+const DEMO_LEVEL_RIVALS = LEVELS.map(d => ({
+  level: d.n, map: d.map, demo: true,
+  name: DEMO_RIVAL_NAMES[(d.n - 1) % DEMO_RIVAL_NAMES.length] + ' (Demo)',
+  score: Math.max(30, d.score + ((d.n * 13) % 41) - 20)
+}));
+function rivalForLevel(n) {
+  return DEMO_LEVEL_RIVALS[Math.min(20, Math.max(1, n)) - 1];
+}
+/* Sample activity feed — examples of what play looks like, not real events. */
+const DEMO_ACTIVITY = [
+  { icon:'🏟️', text:'Nova (Demo) cleared Level 18 on Arena — sample activity' },
+  { icon:'🛡️', text:'Pixel (Demo) survived a crash with a shield — sample activity' },
+  { icon:'📅', text:'Echo (Demo) finished a daily challenge — sample activity' },
+  { icon:'🛒', text:'Luna (Demo) unlocked the Galaxy skin in the shop — sample activity' },
+  { icon:'🧲', text:'Comet (Demo) collected food with the magnet — sample activity' },
+  { icon:'🔥', text:'Vega (Demo) reached a 6-day daily streak — sample activity' },
+  { icon:'👻', text:'Blaze (Demo) slipped through Maze walls as a ghost — sample activity' },
+  { icon:'🐌', text:'Ivy (Demo) used slow-motion to escape a corner — sample activity' }
+];
+/* Sample daily results (examples only — your own streak is tracked apart). */
+const DEMO_DAILY_EXAMPLES = [
+  { name:'Echo (Demo)',  food:14, score:230, streak:6, demo:true },
+  { name:'Milo (Demo)',  food:11, score:180, streak:3, demo:true },
+  { name:'Nova (Demo)',  food:15, score:260, streak:9, demo:true },
+  { name:'Ivy (Demo)',   food:9,  score:130, streak:2, demo:true },
+  { name:'Orbit (Demo)', food:12, score:195, streak:4, demo:true }
+];
+/* Sample badge collections, to show what the badge wall can look like. */
+const DEMO_BADGE_SHOWCASE = [
+  { name:'Nova (Demo)',  badges:14, note:'sample collection — example only', demo:true },
+  { name:'Pixel (Demo)', badges:11, note:'sample collection — example only', demo:true },
+  { name:'Luna (Demo)',  badges:8,  note:'sample collection — example only', demo:true },
+  { name:'Pip (Demo)',   badges:3,  note:'sample collection — example only', demo:true }
+];
+/* Example stats for a demo player — shown labelled, never mixed with yours. */
+const DEMO_STATS_EXAMPLE = {
+  label:'Sample stats (Demo player example — not yours)',
+  best:1240, bestLevel:18, games:86, longestTime:214, totalTime:6420,
+  bestLength:34, foods:912, powerups:47, coinsEarned:1380, demo:true
+};
+/* Merge the player's own saved scores with the demo rivals for display.
+   Player entries are copied and flagged demo:false; the saved list itself
+   is never mutated and demo entries are never stored in it. */
+function mergedLeaderboard(playerList, includeDemo, limit) {
+  const mine = (playerList || []).filter(e => e && !e.demo)
+    .map(e => ({ name:e.name, score:e.score, level:e.level,
+                 mode:e.mode, date:e.date || '', demo:false }));
+  const demos = includeDemo === false ? []
+    : DEMO_LEADERBOARD.map(e => ({ ...e }));
+  return mine.concat(demos)
+    .sort((a, b) => b.score - a.score || (a.demo ? 1 : -1))
+    .slice(0, limit || 15);
+}
+/* The rank a score would take on the merged (demo + player) board. */
+function demoRankForScore(score, playerList) {
+  return mergedLeaderboard(playerList, true, 1000)
+    .filter(e => e.score > score).length + 1;
+}
+/* The previous days' daily missions (real seeded missions, shown as
+   examples/history — completing them is not claimed for anyone). */
+function dailyHistoryExamples(todayKey, days) {
+  const out = [], n = days || 7;
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(todayKey + 'T12:00:00');
+    d.setDate(d.getDate() - i);
+    out.push(dailyChallenge(dateKey(d)));
+  }
+  return out;
+}
+/* Migration for saves from before demo data existed. Preserves every bit
+   of player progress (coins, unlocks, completed levels, owned items,
+   achievements, stats, settings, own leaderboard scores); only adds the
+   demo-data version + show-demo setting, and strips any demo-flagged
+   entry that somehow landed in the player's own leaderboard. Idempotent.
+   Returns true if anything changed. */
+function migrateSave(save) {
+  if (!save || typeof save !== 'object') return false;
+  let changed = false;
+  if (save.demoDataVersion !== DEMO_DATA_VERSION) {
+    save.demoDataVersion = DEMO_DATA_VERSION; changed = true;
+  }
+  if (!Array.isArray(save.leaderboard)) { save.leaderboard = []; changed = true; }
+  const own = save.leaderboard.filter(e => e && !e.demo);
+  if (own.length !== save.leaderboard.length) {
+    save.leaderboard = own; changed = true;
+  }
+  if (!Array.isArray(save.completed)) { save.completed = []; changed = true; }
+  if (!Array.isArray(save.owned)) { save.owned = []; changed = true; }
+  save.settings = save.settings || {};
+  if (save.settings.showDemoData === undefined) {
+    save.settings.showDemoData = true; changed = true;
+  }
+  return changed;
+}
+
 /* ---- Achievements ---- */
 const ACHIEVEMENTS = [
   { id:'first-bite',  icon:'🍎', name:'First Bite',     desc:'Eat your first food',
@@ -421,7 +560,11 @@ if (typeof module !== 'undefined' && module.exports) {
     completeLevel, missionComplete, applyPowerup, powerActive, activePowerups,
     shopItem, earnCoins, buyItem, equipItem, hashSeed, seededRng, dateKey,
     dailyChallenge, nextStreak, currentStreak, addLeaderboard,
-    qualifiesForLeaderboard, checkAchievements, freeCell, stepState, magnetStep
+    qualifiesForLeaderboard, checkAchievements, freeCell, stepState, magnetStep,
+    DEMO_DATA_VERSION, DEMO_LEADERBOARD, DEMO_RIVALS_BY_MAP, DEMO_LEVEL_RIVALS,
+    DEMO_ACTIVITY, DEMO_DAILY_EXAMPLES, DEMO_BADGE_SHOWCASE, DEMO_STATS_EXAMPLE,
+    mergedLeaderboard, demoRankForScore, rivalForLevel, dailyHistoryExamples,
+    migrateSave
   };
 }
 
@@ -442,7 +585,7 @@ function defaultSave() {
     equipped: { skin: 'cyan', trail: 'none', theme: 'midnight' },
     settings: {
       sound: localStorage.getItem('neonSnakeMuted') !== '1',
-      music: true, vibration: true, dpadSide: 'center'
+      music: true, vibration: true, dpadSide: 'center', showDemoData: true
     },
     leaderboard: [], playerName: '',
     stats: { games: 0, foods: 0, powerups: 0, shieldSaves: 0, bestLength: 3,
@@ -450,10 +593,12 @@ function defaultSave() {
              bestStreak: 0, purchases: 0 },
     achievements: {},
     daily: { lastCompleted: '', streak: 0 },
+    demoDataVersion: DEMO_DATA_VERSION,
     tutorialSeen: false
   };
 }
 let save = defaultSave();
+let saveMigrated = false;
 try {
   const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (raw) {
@@ -467,6 +612,8 @@ try {
     SHOP.filter(i => i.cost === 0).forEach(i => {
       if (!save.owned.includes(i.id)) save.owned.push(i.id);
     });
+    // Add demo rivals without touching player progress/coins/unlocks.
+    saveMigrated = migrateSave(save);
   }
 } catch (e) { /* corrupted save -> defaults */ }
 function persist() {
@@ -475,6 +622,8 @@ function persist() {
     localStorage.setItem('neonSnakeBest', String(save.best)); // keep legacy key in sync
   } catch (e) { /* storage unavailable (private mode) — game still plays */ }
 }
+if (saveMigrated) persist();
+function showDemo() { return save.settings.showDemoData !== false; }
 
 /* ---- Runtime state ---- */
 let state = null, running = false, paused = false, over = false;
@@ -1177,6 +1326,22 @@ function renderLevels() {
         (done ? '✅ done' : '🎯 ' + d.food + '🍎/' + d.score) +
         '<br>' + MAPS[d.map].name + ' · 🪙' + d.coins + '</button>';
     }).join('') + '</div>';
+  if (showDemo()) {
+    el.innerHTML +=
+      '<h3>🤖 Demo rivals to beat (sample players)</h3>' +
+      '<p class="sub">Built-in demo/sample rivals — not real people and not ' +
+      'your progress. Beat their target score on each map and level.</p>' +
+      Object.values(MAPS).map(m =>
+        '<p class="sub"><b>' + m.name + ':</b> ' +
+        DEMO_RIVALS_BY_MAP[m.id].map(r =>
+          esc(r.name) + ' ' + r.score + ' pts (Lv' + r.level + ')').join(' · ') +
+        '</p>').join('') +
+      '<div class="rival-grid">' +
+      DEMO_LEVEL_RIVALS.map(r =>
+        '<div>Lv' + r.level + ' · ' + MAPS[r.map].name + '<b>' +
+        esc(r.name) + ' — beat ' + r.score + '</b></div>').join('') +
+      '</div>';
+  }
   $('classicBtn').onclick = () => { sfx.click(); selectClassic(); };
   el.querySelectorAll('[data-level]').forEach(b => {
     b.onclick = () => { sfx.click(); selectLevel(+b.dataset.level, false); };
@@ -1210,7 +1375,12 @@ function renderShop() {
     '<h3>🛒 Shop</h3>' +
     '<p>Balance: <span class="coin-balance">🪙 ' + save.coins + '</span></p>' +
     '<p class="sub">Earn coins from food (+1), golden bonuses (+5), level ' +
-    'missions and the daily challenge (+50).</p>' +
+    'missions and the daily challenge (+50). Full catalogue: <b>' +
+    SHOP.length + ' items</b> (' +
+    SHOP_GROUPS.map(g => SHOP.filter(i => i.type === g.type).length + ' ' +
+      g.type + 's').join(', ') + ') · you own <b>' +
+    SHOP.filter(i => save.owned.includes(i.id)).length + '/' + SHOP.length +
+    '</b>. Prices are in-game coins only — no real money.</p>' +
     SHOP_GROUPS.map(g =>
       '<h3>' + g.title + '</h3>' +
       SHOP.filter(i => i.type === g.type).map(item => {
@@ -1267,7 +1437,30 @@ function renderDaily() {
       ? '✅ Completed today — great job! Come back tomorrow to keep your 🔥 streak going. You can still replay for score.'
       : 'Finish today’s challenge to earn 🪙' + def.coins +
         ' and grow your daily streak 🔥.') + '</p>' +
-    '<button class="wide-btn primary" id="dailyBtn">▶ Play today’s challenge</button>';
+    '<button class="wide-btn primary" id="dailyBtn">▶ Play today’s challenge</button>' +
+    '<p class="sub">Your daily history: ' +
+    (save.daily.lastCompleted
+      ? 'last completed <b>' + save.daily.lastCompleted + '</b>, streak 🔥 ' +
+        streak + ', total completed ' + save.stats.dailies + '.'
+      : 'not completed yet — today can be your first!') + '</p>' +
+    (showDemo()
+      ? '<h3>🗓️ Past daily missions (examples)</h3>' +
+        '<p class="sub">The seeded missions from the last 7 days, shown as ' +
+        'examples of what daily challenges look like. Nobody is claimed to ' +
+        'have completed them.</p>' +
+        dailyHistoryExamples(today, 7).map(d =>
+          '<div class="score-row"><span class="who"><b>' + d.date + '</b> ' +
+          '<span class="meta">' + MAPS[d.map].name + ' · ' + d.speed +
+          ' · walls ' + (d.walls ? 'on' : 'off') + '</span></span>' +
+          '<span class="pts">' + d.food + '🍎 / ' + d.score + '</span></div>'
+        ).join('') +
+        '<h3>🤖 Sample daily results (Demo)</h3>' +
+        DEMO_DAILY_EXAMPLES.map(e =>
+          '<div class="score-row"><span class="who"><b>' + esc(e.name) +
+          '</b> <span class="meta">sample result · 🔥' + e.streak +
+          ' streak example</span></span><span class="pts">' + e.food +
+          '🍎 · ' + e.score + ' pts</span></div>').join('')
+      : '');
   $('dailyBtn').onclick = () => { sfx.click(); selectDaily(false); };
 }
 function renderBadges() {
@@ -1275,28 +1468,55 @@ function renderBadges() {
   const got = ACHIEVEMENTS.filter(a => save.achievements[a.id]).length;
   el.innerHTML =
     '<h3>🏅 Achievements (' + got + '/' + ACHIEVEMENTS.length + ')</h3>' +
+    '<p class="sub">✅ Unlocked badges are yours, earned by your own play. ' +
+    '🔒 Locked badges show exactly how to earn them. Demo/sample players ' +
+    'never unlock badges for you.</p>' +
     ACHIEVEMENTS.map(a => {
       const unlocked = !!save.achievements[a.id];
       return '<div class="badge-item' + (unlocked ? '' : ' locked') + '">' +
         '<div class="icon">' + (unlocked ? a.icon : '🔒') + '</div>' +
-        '<div class="info"><b>' + a.name + '</b><span>' + a.desc +
-        (unlocked && save.achievements[a.id]
-          ? ' · earned ' + save.achievements[a.id] : '') +
+        '<div class="info"><b>' + a.name + '</b><span>' +
+        (unlocked
+          ? '✅ Unlocked — ' + a.desc +
+            (save.achievements[a.id] ? ' · earned ' + save.achievements[a.id] : '')
+          : '🔒 Locked — how to earn: ' + a.desc) +
         '</span></div></div>';
-    }).join('');
+    }).join('') +
+    (showDemo()
+      ? '<h3>🤖 Sample badge collections (Demo)</h3>' +
+        DEMO_BADGE_SHOWCASE.map(e =>
+          '<div class="score-row"><span class="who"><b>' + esc(e.name) +
+          '</b> <span class="meta">' + e.note + '</span></span>' +
+          '<span class="pts">🏅 ' + e.badges + '/' + ACHIEVEMENTS.length +
+          '</span></div>').join('')
+      : '');
 }
 function renderScores() {
   const el = pane('scores');
   const s = save.stats;
+  const board = mergedLeaderboard(save.leaderboard, showDemo(), 15);
+  const d = DEMO_STATS_EXAMPLE;
   el.innerHTML =
-    '<h3>🏆 Local Leaderboard — Top 10</h3>' +
-    (save.leaderboard.length
-      ? save.leaderboard.map((e, i) =>
-          '<div class="score-row"><span class="rank">' +
+    '<h3>🏆 Leaderboard — you vs demo rivals</h3>' +
+    (showDemo()
+      ? '<p class="sub">🤖 <b>Demo/sample players</b> are built-in rivals to ' +
+        'beat — not real people, and not your scores. Your own saved scores ' +
+        'merge into this list and can overtake them. Lowest demo rival: ' +
+        DEMO_LEADERBOARD[DEMO_LEADERBOARD.length - 1].score +
+        ' pts; top demo rival: ' + DEMO_LEADERBOARD[0].score + ' pts.</p>'
+      : '<p class="sub">Demo rivals are hidden (Settings). Showing only ' +
+        'your own saved scores.</p>') +
+    (board.length
+      ? board.map((e, i) =>
+          '<div class="score-row' + (e.demo ? ' demo-row' : '') +
+          '"><span class="rank">' +
           (['🥇','🥈','🥉'][i] || '#' + (i + 1)) + '</span>' +
           '<span class="who"><b>' + esc(e.name) + '</b> ' +
+          (e.demo ? '<span class="chip chip-demo">DEMO</span> '
+                  : '<span class="chip chip-you">YOU</span> ') +
           '<span class="meta">' + esc(e.mode) + ' · Lv' + e.level +
-          (e.date ? ' · ' + e.date : '') + '</span></span>' +
+          (e.date ? ' · ' + e.date : e.demo ? ' · sample player' : '') +
+          '</span></span>' +
           '<span class="pts">' + e.score + '</span></div>').join('')
       : '<p class="sub">No scores yet — finish a game and save your name!</p>') +
     '<h3>📊 Your stats</h3>' +
@@ -1311,7 +1531,27 @@ function renderScores() {
       '<div>Power-ups<b>' + s.powerups + '</b></div>' +
       '<div>Coins earned<b>🪙' + save.totalCoinsEarned + '</b></div>' +
     '</div>' +
-    '<p class="sub">Scores and stats are stored only on this device.</p>';
+    (showDemo()
+      ? '<h3>🤖 ' + d.label + '</h3>' +
+        '<div class="stats-grid demo-stats">' +
+          '<div>Best score<b>' + d.best + '</b></div>' +
+          '<div>Best level<b>' + d.bestLevel + '</b></div>' +
+          '<div>Games played<b>' + d.games + '</b></div>' +
+          '<div>Longest game<b>' + fmtTime(d.longestTime) + '</b></div>' +
+          '<div>Total play time<b>' + fmtTime(d.totalTime) + '</b></div>' +
+          '<div>Best length<b>' + d.bestLength + '</b></div>' +
+          '<div>Food eaten<b>' + d.foods + '</b></div>' +
+          '<div>Power-ups<b>' + d.powerups + '</b></div>' +
+          '<div>Coins earned<b>🪙' + d.coinsEarned + '</b></div>' +
+        '</div>' +
+        '<h3>📰 Sample activity feed (Demo)</h3>' +
+        DEMO_ACTIVITY.map(a =>
+          '<div class="score-row demo-row"><span class="rank">' + a.icon +
+          '</span><span class="who">' + esc(a.text) + '</span></div>').join('')
+      : '') +
+    '<p class="sub">Your scores and stats are stored only on this device. ' +
+    'Demo/sample data is built into the game, works offline, and no data ' +
+    'is collected.</p>';
 }
 function settingRow(id, title, desc, checked) {
   return '<div class="setting-row"><div>' + title + '<small>' + desc +
@@ -1326,6 +1566,7 @@ function renderSettings() {
     settingRow('setSound', '🔊 Sound effects', 'Eating, bonuses, power-ups and more', st.sound) +
     settingRow('setMusic', '🎵 Music', 'Generated neon loop (starts after you tap Play)', st.music) +
     settingRow('setVibration', '📳 Vibration', 'Haptic feedback on supported phones', st.vibration) +
+    settingRow('setDemo', '🤖 Demo rivals & sample data', 'Show labelled demo/sample players, rival targets and examples (never your progress)', st.showDemoData !== false) +
     '<div class="setting-row"><div>🕹️ D-pad position<small>Which side the arrow pad sits on (phones)</small></div>' +
     '<div class="seg" id="dpadSeg">' +
       ['left','center','right'].map(side =>
@@ -1344,6 +1585,10 @@ function renderSettings() {
   $('setMusic').onchange = e => {
     save.settings.music = e.target.checked; persist();
     if (e.target.checked) { ensureAudio(); startMusic(); } else stopMusic();
+  };
+  $('setDemo').onchange = e => {
+    save.settings.showDemoData = e.target.checked; persist();
+    sfx.click(); renderSettings();
   };
   $('setVibration').onchange = e => {
     save.settings.vibration = e.target.checked; persist();
@@ -1457,11 +1702,12 @@ $('saveScoreBtn').onclick = () => {
   if (!pendingScore) return;
   const name = $('playerName').value.trim() || 'Player';
   save.playerName = name;
+  const savedScore = pendingScore.score;
   save.leaderboard = addLeaderboard(save.leaderboard, { ...pendingScore, name });
   pendingScore = null; persist(); sfx.coin();
   $('saveScoreBtn').disabled = true;
   $('saveScoreBtn').textContent = 'Saved ✓';
-  toast('🏆 Score saved to the leaderboard!');
+  toast('🏆 Score saved! Rank #' + demoRankForScore(savedScore, save.leaderboard) + ' vs demo rivals');
 };
 ['speed', 'walls'].forEach(id => $(id).addEventListener('change', () => {
   if (!running) { resetPreview(); readyOverlay(); }

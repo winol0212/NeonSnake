@@ -196,3 +196,19 @@ footer{text-align:center;color:#7186a6;font-size:12px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
 }
+
+/* Demo / sample data (labelled rivals & examples) */
+.chip{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;
+  border-radius:999px;padding:2px 7px;vertical-align:1px;white-space:nowrap}
+.chip-demo{background:#3b0764;color:#e9d5ff;border:1px solid #a855f7}
+.chip-you{background:#052e16;color:#bbf7d0;border:1px solid #22c55e}
+.score-row.demo-row{border-style:dashed;opacity:.92}
+.score-row .who{white-space:normal;overflow-wrap:anywhere}
+.rival-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.rival-grid div{background:rgba(59,7,100,.35);border:1px dashed #7e22ce;
+  border-radius:14px;padding:9px 10px;color:var(--muted);font-size:12px;min-width:0;overflow-wrap:anywhere}
+.rival-grid b{display:block;color:#e9d5ff;font-size:13px;margin-top:2px}
+.demo-stats{opacity:.85}
+.demo-stats div{border-style:dashed}
+@media(max-width:400px){.rival-grid{grid-template-columns:1fr 1fr;gap:6px}
+  .score-row{gap:8px;padding:10px}.score-row .rank{width:28px}}
